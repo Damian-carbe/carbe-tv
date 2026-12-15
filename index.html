@@ -45,8 +45,8 @@ body { margin: 0; background: var(--black); color: var(--ink); font: 1rem/1.35 v
 .sections { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem }
 .sec h2 { margin: 0 0 .3rem; font-size: .9rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; gap: .6rem; align-items: baseline }
 .sec h2 span { text-transform: none; letter-spacing: 0; font-weight: 400; font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-/* zawsze ta sama siatka: zespół + miejsca na 3 handlowców (puste, gdy ktoś nie ma wyniku) – kafle nie skaczą */
-.tiles { display: grid; grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr)); gap: .5rem; align-items: stretch }
+/* zawsze ta sama siatka: zespół + miejsca na 4 handlowców (puste, gdy ktoś nie ma wyniku) – kafle nie skaczą; od 15.12 z Patrykiem */
+.tiles { display: grid; grid-template-columns: minmax(0, 1.2fr) repeat(4, minmax(0, 1fr)); gap: .5rem; align-items: stretch }
 .tile { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: .4rem .7rem .45rem; display: grid; gap: .1rem; align-content: start; min-width: 0 }
 .tile.team { background: var(--yellow); color: var(--black); border-color: var(--yellow) }
 .tile.team .lbl, .tile.team .cnt { color: rgba(11, 11, 10, .72) }
@@ -86,7 +86,7 @@ tr.fresh td { animation: fresh 3s ease-out 3 }
 /* Stały ekran (19.11): pod kaflami zawsze dwie sekcje – 1. leady do podjęcia, 2. zadania na dziś (bez rotacji) */
 .dol { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: .8rem; min-height: 0 }
 /* leady: najstarsze zawsze na górze, bez przewijania; sekcja rośnie do 46% ekranu, reszta jako „+ N nowszych” */
-.dol > .list:first-child { max-height: 46vh }
+.dol > .list:first-child { max-height: 36vh } /* 15.12: mniej miejsca na leady (z „+ N nowszych”), żeby zadania zawsze były widoczne */
 #sc-leady td { padding: .35rem .7rem }
 #sc-leady tr.wiecej td { color: var(--muted); font-size: .9rem; border-bottom: 0 }
 .list .head h2 .n { color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: 0 }
@@ -107,7 +107,9 @@ td.czeka.alarm { color: var(--red) }
 .osoba .liczby b { font-size: 1rem }
 .osoba .liczby .z { color: var(--green) }
 .osoba .liczby .p { color: var(--red) }
-.osoba ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; align-content: start; overflow: hidden; min-height: 0; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent) }
+/* 15.12: lista zadań w karcie przewija się w górę, gdy się nie mieści – widać wszystkie otwarte zadania */
+.osoba ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; align-content: start; overflow: hidden; min-height: 0 }
+.osoba ul.dlugie { -webkit-mask-image: linear-gradient(transparent, #000 4%, #000 92%, transparent); mask-image: linear-gradient(transparent, #000 4%, #000 92%, transparent) }
 .osoba li { font-size: .95rem; line-height: 1.25; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .45rem; align-items: start }
 .osoba li .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .osoba li.zam .t { color: var(--muted); text-decoration: line-through }
@@ -200,6 +202,7 @@ const HANDLOWCY = [ // kolejność kafli
   { id: '184', imie: 'Mateusz Uzarczyk' },
   { id: '46', imie: 'Damian Kutarasiński' },
   { id: '134', imie: 'Michał Wróblewski' },
+  { id: '6', imie: 'Patryk Mazur' },        // 15.12: sprzedaż Patryka na kaflach (bez jego zadań – nie ma go w ZESPOL)
 ];
 const UMOWA = 'UC_FJT3BE';                       // „Podpisana Umowa brokerska” w lejku „Sprzedaż własna”
 const ROZLICZONE = ['C22:WON', 'C30:WON'];       // „Deal wygrany” w Leasing finansowanie (22) i Najem finansowanie (30)
@@ -431,8 +434,9 @@ function htmlZadania(z) {
     const grupy = {};
     po.forEach(t => { const k = t.tytul.toLowerCase(); (grupy[k] = grupy[k] || { tytul: t.tytul, n: 0, ost: t.termin }).n++; if (t.termin > grupy[k].ost) grupy[k].ost = t.termin });
     const gp = Object.values(grupy).sort((a, b) => b.n - a.n || b.ost - a.ost);
-    const MAXP = 6, reszta = gp.slice(MAXP).reduce((a, g) => a + g.n, 0);
-    const lp = gp.slice(0, MAXP).map(g => `<li><span class="st ${g.n > 1 ? 'ile' : 'po'}">${g.n > 1 ? '×' + g.n : dzien(g.ost)}</span><span class="t">${esc(g.tytul)}</span></li>`).join('');
+    // 15.12: bez limitu – wszystkie zadania po terminie (lista w karcie przewija się w górę)
+    const reszta = 0;
+    const lp = gp.map(g => `<li><span class="st ${g.n > 1 ? 'ile' : 'po'}">${g.n > 1 ? '×' + g.n : dzien(g.ost)}</span><span class="t">${esc(g.tytul)}</span></li>`).join('');
     const lw = wtoku.map(x => `<li><span class="st wtoku">w toku</span><span class="t"><span class="h">${godz(x.h)}</span> ${esc(x.t.tytul)}${x.n > 1 ? ` <b class="num">×${x.n}</b>` : ''}</span></li>`).join('');
     const lz = zamk.map(t => `<li class="zam"><span class="st zamkniete">zamknięte</span><span class="t">${esc(t.tytul)}</span></li>`).join('');
     const li = (gp.length ? `<li class="sep">Po terminie</li>${lp}${reszta ? `<li class="sep">+ ${reszta} więcej po terminie</li>` : ''}` : '')
@@ -440,14 +444,19 @@ function htmlZadania(z) {
       + (zamk.length ? `<li class="sep">Zamknięte dziś</li>${lz}` : '');
     return `<div class="osoba"><div class="kto">${ava(o.id)}<span>${esc(nazwa(o.id).split(' ')[0])}</span></div>
       <div class="liczby"><span class="p">po terminie <b class="num">${po.length}</b></span><span>dziś w toku <b class="num">${dzis.length}</b></span><span class="z">zamknięte <b class="num">${zam.length}</b></span></div>
-      <ul>${li || '<li class="sep">Na dziś brak zadań</li>'}</ul></div>`;
+      <ul class="przewijana" id="ul-${o.id}">${li || '<li class="sep">Na dziś brak zadań</li>'}</ul></div>`;
   }).join('');
   return `<div class="ludzie">${karty}</div>`;
 }
 
 // ---- Dolna część: stały ekran, dwie sekcje naraz (19.11 – bez rotacji i bez listy umów) ----
 const stan = { leady: null, zadania: null, bledy: {} };
-function wstaw(id, html) { const s = $(id), top = s.scrollTop; s.innerHTML = html; s.scrollTop = top }
+function wstaw(id, html) {
+  const s = $(id), top = s.scrollTop;
+  const pozycje = {}; s.querySelectorAll('.przewijana').forEach(u => pozycje[u.id] = u.scrollTop); // listy zadań w kartach nie wracają na górę przy odświeżeniu
+  s.innerHTML = html; s.scrollTop = top;
+  s.querySelectorAll('.przewijana').forEach(u => { if (pozycje[u.id]) u.scrollTop = pozycje[u.id]; u.classList.toggle('dlugie', u.scrollHeight > u.clientHeight + 2) });
+}
 function rysujDol() {
   const l = stan.leady, z = stan.zadania;
   const alarm = l && l.some(x => (Date.now() - x.od) / 36e5 >= LEAD_ALARM_H);
@@ -473,16 +482,20 @@ function przytnijLeady() {
 }
 window.addEventListener('resize', przytnijLeady);
 
-// Przewijanie pozostałych list, gdy nie mieszczą się w swojej sekcji (każda sekcja osobno)
+// Przewijanie w górę list, które nie mieszczą się w swoim miejscu (każda osobno): sekcje oraz (od 15.12) lista zadań w karcie każdej osoby.
+// Na górze pauza ok. 5 s, potem powoli w górę do końca listy, pauza 4 s i powrót na początek.
 const pauza = {};
 setInterval(() => {
-  document.querySelectorAll('.scroller:not(#sc-leady)').forEach(s => {
-    if (s.scrollHeight <= s.clientHeight + 2) return;
-    if ((pauza[s.id] || 0) > 0) { pauza[s.id]--; return }
+  document.querySelectorAll('.scroller:not(#sc-leady), .osoba ul.przewijana').forEach(s => {
+    const dlugie = s.scrollHeight > s.clientHeight + 2;
+    if (s.classList.contains('przewijana')) s.classList.toggle('dlugie', dlugie);
+    if (!dlugie) { s.scrollTop = 0; return }
+    if (pauza[s.id] === undefined) pauza[s.id] = 120;
+    if (pauza[s.id] > 0) { pauza[s.id]--; return }
     if (s.scrollTop + s.clientHeight >= s.scrollHeight - 1) { pauza[s.id] = 1e9; setTimeout(() => { s.scrollTop = 0; pauza[s.id] = 120 }, 4000); return }
     s.scrollTop += 1;
   });
-}, 40);
+}, 50);
 
 // ---- Fanfary ----
 let audio = null;
